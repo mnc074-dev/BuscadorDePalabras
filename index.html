@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Buscador Offline de Preguntas y Respuestas</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --surface: #1e293b;
+      --surface-alt: #263348;
+      --border: #334155;
+      --text: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --success: #22c55e;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --mark-bg: rgba(56, 189, 248, 0.28);
+      --mark-text: #e0f2fe;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f8fafc;
+        --surface: #ffffff;
+        --surface-alt: #f1f5f9;
+        --border: #cbd5e1;
+        --text: #0f172a;
+        --text-muted: #475569;
+        --accent: #0284c7;
+        --accent-hover: #0369a1;
+        --success: #16a34a;
+        --warning: #d97706;
+        --danger: #dc2626;
+        --mark-bg: #bae6fd;
+        --mark-text: #0c4a6e;
+      }
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      padding: 1.5rem;
+    }
+
+    header, main, footer { max-width: 980px; margin: 0 auto; }
+
+    header {
+      margin-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1rem;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 1rem;
+    }
+
+    header h1 { font-size: 1.5rem; font-weight: 700; }
+    header p { color: var(--text-muted); font-size: 0.9rem; }
+
+    .badge-stats {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      padding: 0.45rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+    .badge-stats strong { color: var(--accent); }
+
+    section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.35rem;
+      margin-bottom: 1.5rem;
+    }
+
+    section h2 {
+      font-size: 1.1rem;
+      margin-bottom: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+    }
+
+    .search-box { display: flex; flex-direction: column; gap: 0.75rem; }
+    .search-input-wrap { display: flex; gap: 0.6rem; }
+
+    input[type="text"], textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.75rem 0.95rem;
+      font-size: 1rem;
+      font-family: inherit;
+    }
+    input[type="text"]:focus, textarea:focus { outline: none; border-color: var(--accent); }
+
+    button {
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      border-radius: 8px;
+      padding: 0.65rem 1.1rem;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    button:hover { background: var(--accent-hover); }
+    button.secondary { background: var(--surface-alt); color: var(--text); border: 1px solid var(--border); }
+    button.secondary:hover { border-color: var(--accent); }
+    button.danger { background: transparent; color: var(--danger); border: 1px solid var(--danger); padding: 0.35rem 0.7rem; font-size: 0.82rem; }
+    button.danger:hover { background: var(--danger); color: #fff; }
+
+    .keywords-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.45rem;
+      min-height: 1.8rem;
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    .kw-pill {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--accent);
+      padding: 0.15rem 0.6rem;
+      border-radius: 999px;
+      font-weight: 600;
+      font-size: 0.8rem;
+    }
+
+    .status-msg { font-size: 0.9rem; color: var(--warning); }
+
+    .results-list { display: flex; flex-direction: column; gap: 1rem; margin-top: 1rem; }
+
+    article.qa-card {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--accent);
+      border-radius: 10px;
+      padding: 1.2rem 1.35rem;
+    }
+
+    .qa-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 0.5rem;
+      margin-bottom: 0.6rem;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .score-tag {
+      background: rgba(34, 197, 94, 0.15);
+      color: var(--success);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      padding: 0.15rem 0.55rem;
+      border-radius: 6px;
+      font-weight: 600;
+    }
+
+    .qa-question {
+      font-size: 1.15rem;
+      font-weight: 700;
+      margin-bottom: 0.8rem;
+      color: var(--text);
+      line-height: 1.45;
+    }
+
+    .qa-answer {
+      font-size: 1rem;
+      line-height: 1.75;
+      color: var(--text);
+    }
+
+    .qa-answer p { margin-bottom: 0.8rem; }
+    .qa-answer p:last-child { margin-bottom: 0; }
+
+    mark {
+      background: var(--mark-bg);
+      color: var(--mark-text);
+      padding: 0.05rem 0.25rem;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+
+    .card-actions {
+      margin-top: 0.9rem;
+      padding-top: 0.65rem;
+      border-top: 1px dashed var(--border);
+      display: flex;
+      justify-content: flex-end;
+      gap: 0.5rem;
+    }
+    .card-actions button { padding: 0.35rem 0.75rem; font-size: 0.82rem; }
+
+    .drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+      text-align: center;
+      cursor: pointer;
+      margin-bottom: 1rem;
+    }
+    .drop-zone:hover, .drop-zone.dragover { border-color: var(--accent); background: var(--surface-alt); }
+    .drop-zone p { margin-bottom: 0.35rem; font-weight: 600; }
+    .drop-zone span { font-size: 0.85rem; color: var(--text-muted); }
+
+    .toolbar-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0.6rem; margin-top: 0.5rem; }
+    .log-box { margin-top: 0.75rem; font-size: 0.85rem; color: var(--text-muted); }
+
+    dialog {
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.4rem;
+      max-width: 680px;
+      width: 92%;
+      margin: auto;
+    }
+    dialog::backdrop { background: rgba(0, 0, 0, 0.65); }
+    dialog label { display: block; font-size: 0.85rem; font-weight: 600; margin: 0.65rem 0 0.3rem; color: var(--text-muted); }
+    .dialog-actions { margin-top: 1rem; display: flex; justify-content: flex-end; gap: 0.6rem; }
+
+    footer { text-align: center; font-size: 0.82rem; color: var(--text-muted); margin-top: 1rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>Buscador Offline de Preguntas y Respuestas</h1>
+    <p>Funciona localmente en tu navegador · Sin internet · Soporta PDF y TXT</p>
+  </div>
+  <div class="badge-stats">
+    Base cargada: <strong id="totalCount">0</strong> preguntas
+  </div>
+</header>
+
+<main>
+  <section aria-labelledby="titulo-buscador">
+    <h2 id="titulo-buscador">
+      <span>Buscar respuesta por palabras clave</span>
+      <button type="button" id="showAllBtn" class="secondary" style="font-size:0.82rem; padding:0.35rem 0.75rem;">Ver todas las cargadas</button>
+    </h2>
+    <div class="search-box">
+      <div class="search-input-wrap">
+        <input type="text" id="searchInput" placeholder="Ej: contract first validar json..." autocomplete="off" />
+        <button type="button" id="clearSearchBtn" class="secondary">Limpiar</button>
+      </div>
+      <div class="keywords-bar" id="keywordsBar">
+        <span>Escribí al menos 2 palabras clave distintas para buscar.</span>
+      </div>
+    </div>
+    <div class="results-list" id="resultsList"></div>
+  </section>
+
+  <section aria-labelledby="titulo-carga">
+    <h2 id="titulo-carga">
+      <span>Cargar archivos PDF / TXT o pegar texto</span>
+      <button type="button" id="clearAllBtn" class="danger">Vaciar base completa</button>
+    </h2>
+
+    <div class="drop-zone" id="dropZone" tabindex="0" role="button">
+      <p>Hacé clic acá o arrastrá uno o varios archivos .PDF o .TXT</p>
+      <span>Decodifica PDFs y archivos TXT sin dependencias externas</span>
+      <input type="file" id="fileInput" accept=".pdf,.txt,text/plain,application/pdf" multiple hidden />
+    </div>
+
+    <details>
+      <summary style="cursor:pointer; font-weight:600; font-size:0.92rem; margin-bottom:0.6rem;">
+        Pegar texto manualmente
+      </summary>
+      <textarea id="pasteArea" rows="6" placeholder="Pregunta: ¿Qué es JSON Schema?
+Respuesta: Es un vocabulario declarativo que valida la estructura..."></textarea>
+      <div class="toolbar-row">
+        <span style="font-size:0.82rem; color:var(--text-muted);">Usa Pregunta:/Respuesta: o P:/R:</span>
+        <button type="button" id="parsePasteBtn">Agregar texto a la base</button>
+      </div>
+    </details>
+
+    <div class="log-box" id="importLog"></div>
+  </section>
+</main>
+
+<footer>
+  Los datos se guardan localmente en tu navegador (localStorage).
+</footer>
+
+<dialog id="editDialog">
+  <h3>Editar Pregunta y Respuesta</h3>
+  <input type="hidden" id="editId" />
+  <label for="editQ">Pregunta</label>
+  <input type="text" id="editQ" />
+  <label for="editA">Respuesta</label>
+  <textarea id="editA" rows="8"></textarea>
+  <div class="dialog-actions">
+    <button type="button" id="cancelEditBtn" class="secondary">Cancelar</button>
+    <button type="button" id="saveEditBtn">Guardar cambios</button>
+  </div>
+</dialog>
+
+<script>
+  const STORAGE_KEY = "qa_offline_database_v6";
+  let qaDatabase = [];
+
+  const STOPWORDS = new Set([
+    "el", "la", "los", "las", "un", "una", "unos", "unas", "lo", "al", "del",
+    "de", "en", "y", "o", "u", "a", "ante", "bajo", "con", "contra", "desde",
+    "durante", "entre", "hacia", "hasta", "mediante", "para", "por", "segun",
+    "sin", "sobre", "tras", "que", "cual", "cuales", "quien", "quienes", "como",
+    "donde", "cuando", "cuanto", "es", "son", "ser", "esta", "estan", "estar",
+    "fue", "fueron", "era", "eran", "sea", "sean", "tiene", "tienen", "tener",
+    "su", "sus", "mi", "mis", "tu", "tus", "nuestro", "nuestra", "este", "esta",
+    "estos", "estas", "ese", "esa", "esos", "esas", "aquel", "aquella", "pero",
+    "mas", "sino", "aunque", "porque", "pues", "si", "no", "ni", "ya", "muy",
+    "tambien", "solo", "solamente", "asi", "tan", "tanto", "cada", "todo", "toda",
+    "todos", "todas", "otro", "otra", "otros", "otras", "mismo", "misma", "hay",
+    "puede", "pueden", "poder", "hacer", "hace", "hacen", "the", "and", "or", "is",
+    "are", "to", "of", "in", "for", "on", "with", "as", "by", "an", "be", "this"
+  ]);
+
+  function normalizeText(str) {
+    return str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  }
+
+  function extractKeywords(query) {
+    const clean = normalizeText(query).replace(/[^a-z0-9ñ_]+/g, " ");
+    const tokens = clean.split(/\s+/).filter(w => w.length >= 2 && !STOPWORDS.has(w));
+    return Array.from(new Set(tokens));
+  }
+
+  function normalizeFlowText(str) {
+    return str
+      .replace(/\r\n/g, "\n")
+      .replace(/\r/g, "\n")
+      .replace(/\u00A0/g, " ")
+      .replace(/-\s*\n\s*([a-záéíóúñ])/gi, "$1")
+      .replace(/\n+/g, " ")
+      .replace(/\s{2,}/g, " ")
+      .trim();
+  }
+
+  function parseQAFromText(rawText, sourceName) {
+    // Asegura separación antes de Pregunta: / Respuesta: incluso si el PDF los pegó al punto final
+    const normalized = rawText
+      .replace(/\r\n/g, "\n")
+      .replace(/\r/g, "\n")
+      .replace(/\u00A0/g, " ")
+      .replace(/-\s*\n\s*([a-záéíóúñ])/gi, "$1")
+      .replace(/\s+/g, " ")
+      .replace(/(Pregunta|Respuesta)\s*:/gi, "\n$1:")
+      .trim();
+
+    const extracted = [];
+
+    // 1. Marcadores explícitos Pregunta:/Respuesta:, P:/R:, Q:/A: (sin exigir espacio previo)
+    const explicitMarkerRegex = /(?:^|\n|\s)(?:\d+[\.\)]\s*)?(Pregunta(?:\s*\d+)?|Respuesta(?:\s*\d+)?|P|R|Q|A)\s*:\s*/gi;
+    const markers = [];
+    let m;
+
+    while ((m = explicitMarkerRegex.exec(normalized)) !== null) {
+      const label = m[1].toLowerCase();
+      const type = (label.startsWith("p") || label.startsWith("q")) ? "Q" : "A";
+      markers.push({
+        type,
+        start: m.index,
+        contentStart: m.index + m[0].length
+      });
+    }
+
+    if (markers.length >= 2) {
+      let currentQ = null;
+      for (let i = 0; i < markers.length; i++) {
+        const curr = markers[i];
+        const nextStart = i + 1 < markers.length ? markers[i + 1].start : normalized.length;
+        const segment = normalized.slice(curr.contentStart, nextStart).trim();
+
+        if (curr.type === "Q") {
+          currentQ = segment;
+        } else if (curr.type === "A" && currentQ) {
+          if (segment) {
+            extracted.push({
+              id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+              question: normalizeFlowText(currentQ),
+              answer: normalizeFlowText(segment),
+              source: sourceName
+            });
+          }
+          currentQ = null;
+        }
+      }
+      if (extracted.length > 0) return extracted;
+    }
+
+    // 2. Respaldo: bloques con ¿...?
+    const qMarkRegex = /(?:^|\s)(?:\d+[\.\)]\s*)?(¿[^?]+\?)\s*/g;
+    const qPositions = [];
+    while ((m = qMarkRegex.exec(normalized)) !== null) {
+      qPositions.push({
+        question: m[1].trim(),
+        start: m.index,
+        answerStart: m.index + m[0].length
+      });
+    }
+
+    for (let i = 0; i < qPositions.length; i++) {
+      const curr = qPositions[i];
+      const nextStart = i + 1 < qPositions.length ? qPositions[i + 1].start : normalized.length;
+      const ans = normalized.slice(curr.answerStart, nextStart).trim();
+      if (curr.question && ans) {
+        extracted.push({
+          id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now() + Math.random()),
+          question: normalizeFlowText(curr.question),
+          answer: normalizeFlowText(ans),
+          source: sourceName
+        });
+      }
+    }
+
+    return extracted;
+  }
+
+  function parseCMap(cmapText, globalMap) {
+    const bfcharBlocks = cmapText.match(/beginbfchar[\s\S]*?endbfchar/g) || [];
+    for (const block of bfcharBlocks) {
+      const pairRegex = /<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/g;
+      let match;
+      while ((match = pairRegex.exec(block)) !== null) {
+        globalMap.set(match[1].toUpperCase(), hexToUnicodeString(match[2]));
+      }
+    }
+
+    const bfrangeBlocks = cmapText.match(/beginbfrange[\s\S]*?endbfrange/g) || [];
+    for (const block of bfrangeBlocks) {
+      const lines = block.split(/\r?\n/);
+      for (const line of lines) {
+        const simpleRange = line.match(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>/);
+        if (simpleRange) {
+          const start = parseInt(simpleRange[1], 16);
+          const end = parseInt(simpleRange[2], 16);
+          let dstStart = parseInt(simpleRange[3], 16);
+          const padLen = simpleRange[1].length;
+          for (let code = start; code <= end; code++) {
+            const key = code.toString(16).toUpperCase().padStart(padLen, "0");
+            globalMap.set(key, String.fromCodePoint(dstStart++));
+          }
+          continue;
+        }
+        const arrayRange = line.match(/<([0-9A-Fa-f]+)>\s*<([0-9A-Fa-f]+)>\s*\[([^\]]+)\]/);
+        if (arrayRange) {
+          const start = parseInt(arrayRange[1], 16);
+          const padLen = arrayRange[1].length;
+          const items = arrayRange[3].match(/<([0-9A-Fa-f]+)>/g) || [];
+          items.forEach((item, idx) => {
+            const key = (start + idx).toString(16).toUpperCase().padStart(padLen, "0");
+            globalMap.set(key, hexToUnicodeString(item.slice(1, -1)));
+          });
+        }
+      }
+    }
+  }
+
+  function hexToUnicodeString(hex) {
+    let out = "";
+    for (let i = 0; i < hex.length; i += 4) {
+      const code = parseInt(hex.slice(i, i + 4), 16);
+      if (!isNaN(code) && code > 0) out += String.fromCharCode(code);
+    }
+    return out;
+  }
+
+  function decodeHexToken(hexStr, cmap) {
+    const clean = hexStr.replace(/\s+/g, "").toUpperCase();
+    if (!clean) return "";
+
+    for (const step of [4, 2]) {
+      if (clean.length % step === 0) {
+        let mapped = "";
+        let hits = 0;
+        const total = clean.length / step;
+        for (let i = 0; i < clean.length; i += step) {
+          const chunk = clean.slice(i, i + step);
+          if (cmap.has(chunk)) {
+            mapped += cmap.get(chunk);
+            hits++;
+          } else {
+            const code = parseInt(chunk, 16);
+            if (code >= 32 && code <= 255) mapped += String.fromCharCode(code);
+          }
+        }
+        if (hits > 0 && hits >= total * 0.3) return mapped;
+      }
+    }
+
+    let fallback = "";
+    const step = clean.startsWith("00") && clean.length % 4 === 0 ? 4 : 2;
+    for (let i = 0; i < clean.length; i += step) {
+      const code = parseInt(clean.slice(i, i + step), 16);
+      if (code >= 32) fallback += String.fromCharCode(code);
+    }
+    return fallback;
+  }
+
+  async function extractTextFromPDF(arrayBuffer) {
+    const bytes = new Uint8Array(arrayBuffer);
+    const latin1 = new TextDecoder("latin1").decode(bytes);
+    const streamRegex = /stream\r?\n([\s\S]*?)endstream/g;
+    let match;
+
+    const decompressedStreams = [];
+    const cmap = new Map();
+
+    while ((match = streamRegex.exec(latin1)) !== null) {
+      let rawStream = match[1];
+      if (rawStream.endsWith("\r\n")) rawStream = rawStream.slice(0, -2);
+      else if (rawStream.endsWith("\n") || rawStream.endsWith("\r")) rawStream = rawStream.slice(0, -1);
+
+      const streamBytes = new Uint8Array(rawStream.length);
+      for (let i = 0; i < rawStream.length; i++) {
+        streamBytes[i] = rawStream.charCodeAt(i) & 0xff;
+      }
+
+      let content = "";
+      if (typeof DecompressionStream !== "undefined") {
+        for (const format of ["deflate", "deflate-raw"]) {
+          try {
+            const ds = new DecompressionStream(format);
+            const writer = ds.writable.getWriter();
+            writer.write(streamBytes);
+            writer.close();
+            const decompressedBuf = await new Response(ds.readable).arrayBuffer();
+            content = new TextDecoder("latin1").decode(decompressedBuf);
+            if (content) break;
+          } catch {}
+        }
+      }
+
+      if (!content) content = rawStream;
+      decompressedStreams.push(content);
+
+      if (content.includes("beginbfchar") || content.includes("beginbfrange")) {
+        parseCMap(content, cmap);
+      }
+    }
+
+    const textChunks = [];
+    for (const content of decompressedStreams) {
+      if (content.includes("BT") && content.includes("ET")) {
+        const extracted = parsePDFContentStream(content, cmap);
+        if (extracted) textChunks.push(extracted);
+      }
+    }
+
+    return textChunks.join(" ");
+  }
+
+  function decodePDFString(str) {
+    return str
+      .replace(/\\n/g, "\n")
+      .replace(/\\r/g, "\r")
+      .replace(/\\t/g, "\t")
+      .replace(/\\\(/g, "(")
+      .replace(/\\\)/g, ")")
+      .replace(/\\\\/g, "\\")
+      .replace(/\\([0-7]{1,3})/g, (_, oct) => String.fromCharCode(parseInt(oct, 8)));
+  }
+
+  function parsePDFContentStream(content, cmap) {
+    const btBlocks = content.match(/BT[\s\S]*?ET/g) || [];
+    const tokensOut = [];
+
+    for (const block of btBlocks) {
+      let currentLine = "";
+      // Captura literales (...), hex <...>, arrays [...]TJ (incluyendo kerning negativo como espacio) y operadores de salto
+      const tokenRegex = /\((?:\\.|[^\\()])*\)|<([0-9A-Fa-f\s]+)>|\[(?:\\.|[^\[\]])*\]\s*TJ|T\*|Td|TD|Tm/g;
+      let tok;
+
+      while ((tok = tokenRegex.exec(block)) !== null) {
+        const val = tok[0];
+
+        if (val === "T*" || val === "Td" || val === "TD" || val === "Tm") {
+          if (currentLine.trim()) {
+            tokensOut.push(currentLine.trim());
+            currentLine = "";
+          }
+        } else if (val.endsWith("TJ")) {
+          const inner = val.slice(1, val.lastIndexOf("]"));
+          const parts = inner.match(/\((?:\\.|[^\\()])*\)|<([0-9A-Fa-f\s]+)>|-?\d+(?:\.\d+)?/g) || [];
+          for (const part of parts) {
+            if (part.startsWith("(")) {
+              currentLine += decodePDFString(part.slice(1, -1));
+            } else if (part.startsWith("<")) {
+              currentLine += decodeHexToken(part.slice(1, -1), cmap);
+            } else {
+              // Espaciado horizontal negativo grande en TJ equivale a un espacio entre palabras
+              const num = parseFloat(part);
+              if (num <= -120 && !currentLine.endsWith(" ")) {
+                currentLine += " ";
+              }
+            }
+          }
+        } else if (val.startsWith("(")) {
+          currentLine += decodePDFString(val.slice(1, -1));
+        } else if (val.startsWith("<")) {
+          currentLine += decodeHexToken(val.slice(1, -1), cmap);
+        }
+      }
+
+      if (currentLine.trim()) {
+        tokensOut.push(currentLine.trim());
+      }
+    }
+
+    return tokensOut.join(" ");
+  }
+
+  function loadDatabase() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      qaDatabase = raw ? JSON.parse(raw) : [];
+    } catch {
+      qaDatabase = [];
+    }
+    updateStats();
+  }
+
+  function saveDatabase() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(qaDatabase));
+    updateStats();
+  }
+
+  function updateStats() {
+    document.getElementById("totalCount").textContent = qaDatabase.length;
+  }
+
+  function highlightText(text, keywords) {
+    const escaped = text
+      .replace(/&/g, "&")
+      .replace(/</g, "<")
+      .replace(/>/g, ">");
+
+    if (!keywords || !keywords.length) return escaped;
+
+    const accentMap = {
+      a: "[aáäà]", e: "[eéëè]", i: "[iíïì]", o: "[oóöò]", u: "[uúüù]", n: "[nñ]"
+    };
+
+    const patterns = keywords.map(kw =>
+      kw.split("").map(ch => accentMap[ch] || ch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("")
+    );
+
+    const regex = new RegExp(`(${patterns.join("|")})`, "gi");
+    return escaped.replace(regex, "<mark>$1</mark>");
+  }
+
+  function formatAnswerHTML(answerText, keywords) {
+    const rawParagraphs = answerText.split(/\n{2,}/).map(p => p.trim()).filter(Boolean);
+    const finalParagraphs = [];
+
+    for (const para of rawParagraphs) {
+      if (para.length > 360) {
+        const sentences = para.split(/(?<=\.)\s+(?=[A-ZÁÉÍÓÚÑ"])/);
+        let chunk = "";
+        for (const s of sentences) {
+          if ((chunk + " " + s).length > 320 && chunk) {
+            finalParagraphs.push(chunk.trim());
+            chunk = s;
+          } else {
+            chunk = chunk ? chunk + " " + s : s;
+          }
+        }
+        if (chunk) finalParagraphs.push(chunk.trim());
+      } else {
+        finalParagraphs.push(para);
+      }
+    }
+
+    return finalParagraphs.map(p => `<p>${highlightText(p, keywords)}</p>`).join("");
+  }
+
+  function renderCards(itemsWithMeta, keywords = []) {
+    const resultsList = document.getElementById("resultsList");
+    resultsList.innerHTML = itemsWithMeta.map(({ item, distinctMatches }) => {
+      const scoreBadge = distinctMatches !== null
+        ? `<span class="score-tag">${distinctMatches}/${keywords.length} palabras clave (${Math.round((distinctMatches / keywords.length) * 100)}%)</span>`
+        : `<span class="score-tag">Vista completa</span>`;
+
+      return `
+        <article class="qa-card" data-id="${item.id}">
+          <div class="qa-meta">
+            <span>Origen: <strong>${item.source}</strong></span>
+            ${scoreBadge}
+          </div>
+          <div class="qa-question">${highlightText(item.question, keywords)}</div>
+          <div class="qa-answer">${formatAnswerHTML(item.answer, [])}</div>
+          <div class="card-actions">
+            <button type="button" class="secondary edit-btn" data-id="${item.id}">Editar</button>
+            <button type="button" class="danger delete-btn" data-id="${item.id}">Eliminar</button>
+          </div>
+        </article>
+      `;
+    }).join("");
+  }
+
+  function performSearch() {
+    const query = document.getElementById("searchInput").value;
+    const keywords = extractKeywords(query);
+    const kwBar = document.getElementById("keywordsBar");
+    const resultsList = document.getElementById("resultsList");
+
+    if (keywords.length === 0) {
+      kwBar.innerHTML = `<span>Escribí al menos 2 palabras clave distintas para buscar.</span>`;
+      resultsList.innerHTML = "";
+      return;
+    }
+
+    const pills = keywords.map(k => `<span class="kw-pill">${k}</span>`).join("");
+
+    if (keywords.length < 2) {
+      kwBar.innerHTML = `${pills} <span class="status-msg">· Agregá al menos 1 palabra clave más (mínimo 2 distintas).</span>`;
+      resultsList.innerHTML = "";
+      return;
+    }
+
+    kwBar.innerHTML = `<span>Palabras clave (${keywords.length}):</span> ${pills}`;
+
+    if (qaDatabase.length === 0) {
+      resultsList.innerHTML = `<p class="status-msg">Todavía no hay preguntas cargadas. Subí un archivo PDF o TXT abajo.</p>`;
+      return;
+    }
+
+    const scored = [];
+
+    for (const item of qaDatabase) {
+      const normQ = normalizeText(item.question);
+
+      let distinctMatches = 0;
+      let weightedScore = 0;
+
+      for (const kw of keywords) {
+        const wordRegex = new RegExp(`\\b${kw}`, "g");
+        const qHits = (normQ.match(wordRegex) || []).length;
+        const partialHit = normQ.includes(kw);
+
+        if (qHits > 0 || partialHit) {
+          distinctMatches++;
+          weightedScore += (qHits * 3) + (partialHit ? 1 : 0);
+        }
+      }
+
+
+
+      if (distinctMatches >= 2) {
+        const finalScore = (distinctMatches * 100) + weightedScore;
+        scored.push({ item, distinctMatches, finalScore });
+      }
+    }
+
+    scored.sort((a, b) => b.finalScore - a.finalScore);
+
+    if (scored.length === 0) {
+      resultsList.innerHTML = `<p class="status-msg">No se encontraron respuestas que contengan al menos 2 de esas palabras clave.</p>`;
+      return;
+    }
+
+    renderCards(scored.slice(0, 15), keywords);
+  }
+
+  async function handleFiles(files) {
+    const logEl = document.getElementById("importLog");
+    const messages = [];
+
+    for (const file of files) {
+      try {
+        let text = "";
+        if (file.name.toLowerCase().endsWith(".pdf")) {
+          const buf = await file.arrayBuffer();
+          text = await extractTextFromPDF(buf);
+        } else {
+          text = await file.text();
+        }
+
+        const parsed = parseQAFromText(text, file.name);
+
+        if (parsed.length > 0) {
+          qaDatabase.push(...parsed);
+          messages.push(`✔ ${file.name}: se importaron ${parsed.length} preguntas y respuestas.`);
+        } else {
+          messages.push(`⚠ ${file.name}: no se detectaron pares Pregunta:/Respuesta: ni ¿...?`);
+        }
+      } catch (err) {
+        messages.push(`✖ Error leyendo ${file.name}: ${err.message}`);
+      }
+    }
+
+    saveDatabase();
+    logEl.innerHTML = messages.map(m => `<div>${m}</div>`).join("");
+    performSearch();
+  }
+
+  document.getElementById("searchInput").addEventListener("input", performSearch);
+  document.getElementById("clearSearchBtn").addEventListener("click", () => {
+    document.getElementById("searchInput").value = "";
+    performSearch();
+    document.getElementById("searchInput").focus();
+  });
+
+  document.getElementById("showAllBtn").addEventListener("click", () => {
+    if (qaDatabase.length === 0) {
+      document.getElementById("resultsList").innerHTML = `<p class="status-msg">Todavía no hay preguntas cargadas.</p>`;
+      return;
+    }
+    document.getElementById("keywordsBar").innerHTML = `<span>Mostrando todas las preguntas cargadas (${qaDatabase.length})</span>`;
+    renderCards(qaDatabase.map(item => ({ item, distinctMatches: null })), []);
+  });
+
+  const dropZone = document.getElementById("dropZone");
+  const fileInput = document.getElementById("fileInput");
+
+  dropZone.addEventListener("click", () => fileInput.click());
+  dropZone.addEventListener("dragover", (e) => { e.preventDefault(); dropZone.classList.add("dragover"); });
+  dropZone.addEventListener("dragleave", () => dropZone.classList.remove("dragover"));
+  dropZone.addEventListener("drop", (e) => {
+    e.preventDefault();
+    dropZone.classList.remove("dragover");
+    if (e.dataTransfer.files.length) handleFiles(e.dataTransfer.files);
+  });
+
+  fileInput.addEventListener("change", (e) => {
+    if (e.target.files.length) {
+      handleFiles(e.target.files);
+      fileInput.value = "";
+    }
+  });
+
+  document.getElementById("parsePasteBtn").addEventListener("click", () => {
+    const pasteArea = document.getElementById("pasteArea");
+    const raw = pasteArea.value.trim();
+    if (!raw) return;
+
+    const parsed = parseQAFromText(raw, "Texto pegado");
+    const logEl = document.getElementById("importLog");
+
+    if (parsed.length > 0) {
+      qaDatabase.push(...parsed);
+      saveDatabase();
+      pasteArea.value = "";
+      logEl.innerHTML = `<div>✔ Se agregaron ${parsed.length} preguntas desde el texto pegado.</div>`;
+      performSearch();
+    } else {
+      logEl.innerHTML = `<div>⚠ No se detectaron preguntas. Usá formato "Pregunta: ... / Respuesta: ..." o signos "¿...?".</div>`;
+    }
+  });
+
+  document.getElementById("clearAllBtn").addEventListener("click", () => {
+    if (confirm("¿Seguro que querés borrar todas las preguntas guardadas?")) {
+      qaDatabase = [];
+      saveDatabase();
+      document.getElementById("importLog").innerHTML = "<div>Base vaciada.</div>";
+      performSearch();
+    }
+  });
+
+  const editDialog = document.getElementById("editDialog");
+
+  document.getElementById("resultsList").addEventListener("click", (e) => {
+    const id = e.target.dataset.id;
+    if (!id) return;
+
+    if (e.target.classList.contains("delete-btn")) {
+      qaDatabase = qaDatabase.filter(item => item.id !== id);
+      saveDatabase();
+      performSearch();
+    }
+
+    if (e.target.classList.contains("edit-btn")) {
+      const target = qaDatabase.find(item => item.id === id);
+      if (!target) return;
+      document.getElementById("editId").value = target.id;
+      document.getElementById("editQ").value = target.question;
+      document.getElementById("editA").value = target.answer;
+      editDialog.showModal();
+    }
+  });
+
+  document.getElementById("cancelEditBtn").addEventListener("click", () => editDialog.close());
+
+  document.getElementById("saveEditBtn").addEventListener("click", () => {
+    const id = document.getElementById("editId").value;
+    const item = qaDatabase.find(x => x.id === id);
+    if (item) {
+      item.question = document.getElementById("editQ").value.trim();
+      item.answer = document.getElementById("editA").value.trim();
+      saveDatabase();
+      performSearch();
+    }
+    editDialog.close();
+  });
+
+  loadDatabase();
+</script>
+</body>
+</html>
+
+
+
